@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SwiftPM Wizard // One-Page Industrial</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="glow-orb" id="orb-1"></div>
+    <div class="glow-orb" id="orb-2"></div>
+
+    <header>
+        <div class="brand">SWIFTPM // <b>WIZARD_PRO</b></div>
+        <div class="system-status"><span class="pulse"></span> SYSTEM_READY</div>
+    </header>
+
+    <main class="viewport-lock">
+        <section class="panel">
+            <div class="panel-tag">01 // SCHEMA_CORE</div>
+            <div class="flex-grow-wrapper">
+                <textarea id="json-input" spellcheck="false"></textarea>
+            </div>
+            <button id="build-btn" class="primary-btn">SYNC_INTERFACE</button>
+        </section>
+
+        <section class="panel">
+            <div class="panel-tag">02 // GENERATED_UI</div>
+            <div class="flex-grow-wrapper scroll-y">
+                <form id="dynamic-form" autocomplete="off"></form>
+                
+                <div id="result-container" class="terminal-view">
+                    <div class="terminal-head">
+                        <span>STDOUT</span>
+                        <button id="copy-btn">COPY</button>
+                    </div>
+                    <p id="command-text"></p>
+                </div>
+            </div>
+            <button id="submit-btn" class="hidden success-btn">COMPILE_PROJECT</button>
+        </section>
+    </main>
+
+    <script>
+        const jsonArea = document.getElementById('json-input');
+        const form = document.getElementById('dynamic-form');
+        const buildBtn = document.getElementById('build-btn');
+        const submitBtn = document.getElementById('submit-btn');
+        const resultContainer = document.getElementById('result-container');
+        const commandText = document.getElementById('command-text');
+        const copyBtn = document.getElementById('copy-btn');
+
+        const defaultSchema = [
+            { "key": "name", "kind": "string", "label": "Package Name", "required": true },
+            { "key": "output", "kind": "path", "label": "Output Path" },
+            { "key": "targets", "kind": "repeating", "label": "Project Targets" },
+            { "key": "db", "kind": "enum", "label": "Database Engine", "choices": ["SQLite", "Postgres", "MySQL"] },
+            { "key": "git", "kind": "boolean", "label": "Init Git Repository" }
+        ];
+
+        /**
+         * Dynamic Rendering Engine
+         */
+        function renderWizard(schema) {
+            form.innerHTML = '';
+            resultContainer.style.display = 'none';
+
+            schema.forEach(arg => {
+                const group = document.createElement('div');
+                group.className = 'input-card';
+                if (arg.required) group.setAttribute('data-required', 'true');
+                
+                const label = document.createElement('label');
+                label.innerText = arg.label;
+                group.appendChild(label);
+
+                switch (arg.kind) {
+                    case 'string':
+                        const txt = document.createElement('input');
+                        txt.type = 'text'; txt.name = arg.key;
+                        txt.oninput = validate;
+                        group.appendChild(txt);
+                        break;
+                    case 'path':
+                        const pRow = document.createElement('div');
+                        pRow.className = 'path-row';
+                        const pInp = document.createElement('input');
+                        pInp.type = 'text'; pInp.name = arg.key;
+                        const pBtn = document.createElement('button');
+                        pBtn.type = 'button'; pBtn.innerText = 'BROWSE';
+                        pBtn.onclick = () => {
+                            pInp.value = '~/Dev/Swift/' + (form.elements['name']?.value || 'Project');
+                            validate();
+                        };
+                        pRow.append(pInp, pBtn);
+                        group.appendChild(pRow);
+                        break;
+                    case 'repeating':
+                        const rCont = document.createElement('div');
+                        rCont.className = 'repeat-container';
+                        const addBtn = document.createElement('button');
+                        addBtn.type = 'button'; addBtn.className = 'add-btn'; addBtn.innerText = '+ ITEM';
+                        addBtn.onclick = () => {
+                            const row = document.createElement('div');
+                            row.className = 'repeat-row';
+                            row.innerHTML = `<input type="text" name="${arg.key}" style="flex:1">`;
+                            const rem = document.createElement('button');
+                            rem.type = 'button'; rem.innerText = '×';
+                            rem.onclick = () => { row.remove(); validate(); };
+                            row.appendChild(rem);
+                            rCont.appendChild(row);
+                            validate();
+                        };
+                        group.append(rCont, addBtn);
+                        break;
+                    case 'enum':
+                        const sel = document.createElement('select');
+                        sel.name = arg.key;
+                        arg.choices?.forEach(c => {
+                            const opt = document.createElement('option');
+                            opt.value = c.toLowerCase(); opt.innerText = c;
+                            sel.appendChild(opt);
+                        });
+                        group.appendChild(sel);
+                        break;
+                    case 'boolean':
+                        const chkRow = document.createElement('div');
+                        chkRow.className = 'toggle-row';
+                        const chk = document.createElement('input');
+                        chk.type = 'checkbox'; chk.name = arg.key;
+                        const chkLabel = document.createElement('span');
+                        chkLabel.innerText = "Enabled";
+                        chkRow.append(chk, chkLabel);
+                        group.appendChild(chkRow);
+                        break;
+                }
+                form.appendChild(group);
+            });
+            submitBtn.classList.remove('hidden');
+            validate();
+        }
+
+        /**
+         * Pre-flight Validation
+         */
+        function validate() {
+            let valid = true;
+            form.querySelectorAll('.input-card[data-required="true"]').forEach(card => {
+                const input = card.querySelector('input');
+                if (!input.value.trim()) {
+                    card.classList.add('invalid');
+                    valid = false;
+                } else card.classList.remove('invalid');
+            });
+            submitBtn.disabled = !valid;
+        }
+
+        buildBtn.onclick = () => {
+            try { renderWizard(JSON.parse(jsonArea.value)); } 
+            catch(e) { alert("ERROR: INVALID_SCHEMA_JSON"); }
+        };
+
+        /**
+         * State Capture & CLI Assembly
+         */
+        submitBtn.onclick = () => {
+            const formData = new FormData(form);
+            const data = {};
+            formData.forEach((val, key) => {
+                if (data[key]) {
+                    if (!Array.isArray(data[key])) data[key] = [data[key]];
+                    data[key].push(val);
+                } else data[key] = val;
+            });
+
+            let cmd = "swift package init";
+            for (const [k, v] of Object.entries(data)) {
+                if (v === 'on') cmd += ` --${k}`;
+                else if (Array.isArray(v)) v.filter(i => i.trim()).forEach(i => cmd += ` --${k} "${i}"`);
+                else if (v.trim()) cmd += ` --${k} "${v}"`;
+            }
+            commandText.innerText = cmd;
+            resultContainer.style.display = 'block';
+        };
+
+        copyBtn.onclick = () => {
+            navigator.clipboard.writeText(commandText.innerText);
+            copyBtn.innerText = "DONE";
+            setTimeout(() => copyBtn.innerText = "COPY", 2000);
+        };
+
+        // Init
+        jsonArea.value = JSON.stringify(defaultSchema, null, 2);
+        renderWizard(defaultSchema);
+    </script>
+</body>
+</html>
